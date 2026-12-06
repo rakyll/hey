@@ -109,6 +109,63 @@ func TestRequest(t *testing.T) {
 	}
 }
 
+func TestReportSnapshotLatencyExtremes(t *testing.T) {
+	results := make(chan *result, 3)
+	results <- &result{
+		duration:      3 * time.Second,
+		connDuration:  1 * time.Second,
+		dnsDuration:   2 * time.Second,
+		reqDuration:   3 * time.Second,
+		delayDuration: 4 * time.Second,
+		resDuration:   5 * time.Second,
+		statusCode:    200,
+	}
+	results <- &result{
+		duration:      time.Second,
+		connDuration:  3 * time.Second,
+		dnsDuration:   time.Second,
+		reqDuration:   2 * time.Second,
+		delayDuration: 3 * time.Second,
+		resDuration:   4 * time.Second,
+		statusCode:    200,
+	}
+	results <- &result{
+		duration:      2 * time.Second,
+		connDuration:  2 * time.Second,
+		dnsDuration:   3 * time.Second,
+		reqDuration:   time.Second,
+		delayDuration: 2 * time.Second,
+		resDuration:   6 * time.Second,
+		statusCode:    200,
+	}
+	close(results)
+
+	r := newReport(&bytes.Buffer{}, results, "", 3)
+	runReporter(r)
+	got := r.snapshot()
+
+	checks := []struct {
+		name      string
+		got, want float64
+	}{
+		{"ConnMax", got.ConnMax, 3},
+		{"ConnMin", got.ConnMin, 1},
+		{"DnsMax", got.DnsMax, 3},
+		{"DnsMin", got.DnsMin, 1},
+		{"ReqMax", got.ReqMax, 3},
+		{"ReqMin", got.ReqMin, 1},
+		{"DelayMax", got.DelayMax, 4},
+		{"DelayMin", got.DelayMin, 2},
+		{"ResMax", got.ResMax, 6},
+		{"ResMin", got.ResMin, 4},
+	}
+	for _, check := range checks {
+		if check.got != check.want {
+			t.Errorf("%s = %4.4f; want %4.4f", check.name, check.got, check.want)
+		}
+	}
+}
+
 func TestBody(t *testing.T) {
 	var count int64
 	handler := func(w http.ResponseWriter, r *http.Request) {
