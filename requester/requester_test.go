@@ -132,3 +132,39 @@ func TestBody(t *testing.T) {
 		t.Errorf("Expected to work 10 times, found %v", count)
 	}
 }
+
+// TestReportStageLatencyMinMax checks that the per-stage minimum and maximum
+// latencies are not swapped. The latencies are sorted ascending before the
+// snapshot is taken, so index 0 holds the minimum and the last index the
+// maximum.
+func TestReportStageLatencyMinMax(t *testing.T) {
+	r := newReport(io.Discard, make(chan *result), "", 4)
+	r.lats = []float64{3, 1, 4, 2}
+	r.connLats = []float64{3, 1, 4, 2}
+	r.dnsLats = []float64{3, 1, 4, 2}
+	r.reqLats = []float64{3, 1, 4, 2}
+	r.resLats = []float64{3, 1, 4, 2}
+	r.delayLats = []float64{3, 1, 4, 2}
+
+	snapshot := r.snapshot()
+
+	stages := []struct {
+		name   string
+		gotMin float64
+		gotMax float64
+	}{
+		{"conn", snapshot.ConnMin, snapshot.ConnMax},
+		{"dns", snapshot.DnsMin, snapshot.DnsMax},
+		{"req", snapshot.ReqMin, snapshot.ReqMax},
+		{"res", snapshot.ResMin, snapshot.ResMax},
+		{"delay", snapshot.DelayMin, snapshot.DelayMax},
+	}
+	for _, stage := range stages {
+		if stage.gotMin != 1 {
+			t.Errorf("%s min = %v, want 1", stage.name, stage.gotMin)
+		}
+		if stage.gotMax != 4 {
+			t.Errorf("%s max = %v, want 4", stage.name, stage.gotMax)
+		}
+	}
+}
