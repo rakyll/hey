@@ -253,12 +253,17 @@ func (b *Work) runWorkers() {
 	}
 	client := &http.Client{Transport: tr, Timeout: time.Duration(b.Timeout) * time.Second}
 
-	// Ignore the case where b.N % b.C != 0.
+	base := b.N / b.C
+	remainder := b.N % b.C
 	for i := 0; i < b.C; i++ {
-		go func() {
-			b.runWorker(client, b.N/b.C)
+		requests := base
+		if i < remainder {
+			requests++
+		}
+		go func(n int) {
+			b.runWorker(client, n)
 			wg.Done()
-		}()
+		}(requests)
 	}
 	wg.Wait()
 }
@@ -271,4 +276,3 @@ func cloneRequest(r *http.Request, body []byte) *http.Request {
 	}
 	return r2
 }
-
