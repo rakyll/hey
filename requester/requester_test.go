@@ -45,6 +45,26 @@ func TestN(t *testing.T) {
 	}
 }
 
+func TestNWithRemainder(t *testing.T) {
+	var count int64
+	handler := func(w http.ResponseWriter, r *http.Request) {
+		atomic.AddInt64(&count, int64(1))
+	}
+	server := httptest.NewServer(http.HandlerFunc(handler))
+	defer server.Close()
+
+	req, _ := http.NewRequest("GET", server.URL, nil)
+	w := &Work{
+		Request: req,
+		N:       5,
+		C:       2,
+	}
+	w.Run()
+	if count != 5 {
+		t.Errorf("Expected to send 5 requests, found %v", count)
+	}
+}
+
 func TestQps(t *testing.T) {
 	var wg sync.WaitGroup
 	var count int64
